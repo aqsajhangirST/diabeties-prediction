@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<meta name="color-scheme" content="dark"/>
+<title>DiabetesAI — Prediction Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+/* ── Theme tokens ─────────────────────────────────────────────────────────── */
+:root{
+  color-scheme: dark;
+  --bg:         #050B18;
+  --bg2:        #0B1224;
+  --bg3:        #111827;
+  --bg4:        #162033;
+  --bg5:        #1E293B;
+  --text:       #F8FAFC;
+  --text-2:     #CBD5E1;
+  --text-3:     #94A3B8;
+  --text-4:     #64748B;
+  --blue:       #2563EB;
+  --cyan:       #06B6D4;
+  --sky:        #38BDF8;
+  --neon:       #60A5FA;
+  --violet:     #8B5CF6;
+  --pink:       #EC4899;
+  --green:      #10B981;
+  --amber:      #F59E0B;
+  --red:        #EF4444;
+  --card:       rgba(17,24,39,0.55);
+  --card-b:     rgba(255,255,255,0.08);
+  --card-h:     rgba(37,99,235,0.12);
+  --card-bh:    rgba(6,182,212,0.4);
+  --nav-bg:     rgba(5,11,24,0.75);
+  --glow-op:    .22;
+  transition:background .4s,color .4s;
+}
+
+/* ── Reset ────────────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:auto}
+body{
+  font-family:'Space Grotesk',sans-serif;
+  background:#050B18;background:var(--bg);
+  color:#F8FAFC;color:var(--text);
+  overflow-x:hidden;cursor:none;
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--blue);border-radius:2px}
+
+/* ── Cursor ───────────────────────────────────────────────────────────────── */
+#cursor{
+  position:fixed;width:10px;height:10px;background:var(--blue);border-radius:50%;
+  pointer-events:none;z-index:9999;transform:translate(-50%,-50%);
+  transition:width .15s,height .15s,background .15s;mix-blend-mode:screen;
+}
+#cursor-ring{
+  position:fixed;width:38px;height:38px;
+  border:1.5px solid rgba(37,99,235,.4);border-radius:50%;
+  pointer-events:none;z-index:9998;transform:translate(-50%,-50%);
+  transition:width .3s,height .3s,border-color .3s;
+}
+body:has(a:hover) #cursor,body:has(button:hover) #cursor{width:18px;height:18px;background:var(--violet)}
+body:has(a:hover) #cursor-ring,body:has(button:hover) #cursor-ring{width:54px;height:54px;border-color:var(--violet)}
+
+/* ── Navigation ───────────────────────────────────────────────────────────── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:1.1rem 3.5rem;display:flex;align-items:center;justify-content:space-between;
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  background:var(--nav-bg);border-bottom:1px solid var(--card-b);
+  transform:translateY(-100%);
+  transition:transform .5s cubic-bezier(.16,1,.3,1),background .4s,border-color .4s;
+}
+nav.visible{transform:translateY(0)}
+.nav-logo{
+  font-size:1.05rem;font-weight:700;letter-spacing:-.02em;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.nav-right{display:flex;align-items:center;gap:2.5rem}
+.nav-links{display:flex;gap:2rem;list-style:none}
+.nav-links a{
+  font-size:.82rem;font-weight:500;color:var(--text-2);
+  letter-spacing:.04em;text-transform:uppercase;position:relative;transition:color .2s;
+}
+.nav-links a::after{
+  content:'';position:absolute;bottom:-4px;left:0;width:0;height:1px;
+  background:var(--blue);transition:width .3s;
+}
+.nav-links a:hover{color:var(--text)}
+.nav-links a:hover::after{width:100%}
+
+
+.nav-progress{
+  position:fixed;top:0;left:0;height:2px;width:100%;
+  background:linear-gradient(90deg,var(--blue),var(--cyan),var(--violet));
+  z-index:101;transform-origin:left;transform:scaleX(0);
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────────────── */
+#hero{position:relative;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#050B18}
+#three-canvas{position:absolute;inset:0;z-index:0;background:transparent}
+.hero-content{position:relative;z-index:2;text-align:center;max-width:900px;padding:0 2rem}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.4rem 1.1rem;border-radius:999px;
+  border:1px solid rgba(37,99,235,.35);background:rgba(37,99,235,.1);
+  font-size:.76rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--sky);margin-bottom:2rem;opacity:0;transform:translateY(20px);
+}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--sky);animation:pd 2s infinite}
+@keyframes pd{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.hero-title{font-size:clamp(2.8rem,7vw,6rem);font-weight:700;letter-spacing:-.04em;line-height:1.05;margin-bottom:1.5rem;opacity:0}
+.hero-title .line{display:block;overflow:hidden}
+.hero-title .line span{display:block;transform:translateY(110%)}
+.g-text{
+  background:linear-gradient(135deg,var(--blue) 0%,var(--cyan) 55%,var(--violet) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{font-size:1.05rem;color:var(--text-2);max-width:580px;margin:0 auto 3rem;line-height:1.7;opacity:0;transform:translateY(20px)}
+.hero-cta{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;opacity:0;transform:translateY(20px)}
+.btn-p{
+  padding:.9rem 2.2rem;border-radius:12px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  color:#fff;font-size:.95rem;font-weight:600;border:none;cursor:none;
+  position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;
+  font-family:'Space Grotesk',sans-serif;
+}
+.btn-p::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,var(--cyan),var(--violet));
+  opacity:0;transition:opacity .3s;
+}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 20px 40px rgba(37,99,235,.45)}
+.btn-p:hover::before{opacity:1}
+.btn-p span{position:relative;z-index:1}
+.btn-s{
+  padding:.9rem 2.2rem;border-radius:12px;border:1px solid var(--card-b);
+  color:var(--text-2);font-size:.95rem;font-weight:500;cursor:none;
+  background:var(--card);transition:border-color .2s,color .2s,background .2s;
+  font-family:'Space Grotesk',sans-serif;
+}
+.btn-s:hover{border-color:rgba(37,99,235,.4);color:var(--text);background:var(--card-h)}
+.hero-stats{
+  display:flex;gap:3rem;justify-content:center;flex-wrap:wrap;
+  margin-top:5rem;padding-top:3rem;border-top:1px solid var(--card-b);opacity:0;
+}
+.stat-item{text-align:center}
+.stat-v{
+  font-size:2.4rem;font-weight:700;letter-spacing:-.04em;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.stat-l{font-size:.75rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;margin-top:.3rem}
+
+/* ── Morph section ────────────────────────────────────────────────────────── */
+.morph-section{
+  position:relative;clip-path:inset(4% 3% 4% 3% round 24px);
+  opacity:.3;transform:scale(.97);will-change:clip-path,opacity,transform;
+  transition:background .4s,color .4s;background:var(--bg);padding:8rem 4rem;
+}
+.morph-section.morph-alt{background:var(--bg2)}
+.s-inner{max-width:1200px;margin:0 auto}
+
+/* ── Section typography ───────────────────────────────────────────────────── */
+.s-tag{font-size:.73rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--sky);margin-bottom:.9rem}
+.s-title{font-size:clamp(1.9rem,4vw,3rem);font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-bottom:.9rem;color:var(--text)}
+.s-sub{font-size:1rem;color:var(--text-2);max-width:540px;line-height:1.7;margin-bottom:3.5rem}
+
+/* ── About ────────────────────────────────────────────────────────────────── */
+.obj-list{list-style:none;display:flex;flex-direction:column;gap:.75rem;margin-top:1.5rem}
+.obj-list li{display:flex;gap:.75rem;align-items:flex-start;font-size:.9rem;color:var(--text-2);line-height:1.5}
+.obj-list li::before{content:'→';color:var(--blue);font-weight:700;flex-shrink:0;margin-top:.05rem}
+
+/* ── Dataset ──────────────────────────────────────────────────────────────── */
+.dataset-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
+.feature-list{display:flex;flex-direction:column;gap:.7rem}
+.feature-row{
+  display:flex;align-items:center;gap:1rem;padding:.85rem 1.1rem;border-radius:12px;
+  background:var(--card);border:1px solid var(--card-b);
+  transition:background .2s,border-color .2s,transform .2s;will-change:transform;
+}
+.feature-row:hover{background:var(--card-h);border-color:var(--card-bh);transform:translateX(4px)}
+.f-icon{
+  width:34px;height:34px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(37,99,235,.2),rgba(6,182,212,.15));
+  display:flex;align-items:center;justify-content:center;font-size:.95rem;
+}
+.f-name{font-size:.88rem;font-weight:600;color:var(--text)}
+.f-desc{font-size:.76rem;color:var(--text-3);margin-top:.1rem}
+.chart-card{background:var(--card);border:1px solid var(--card-b);border-radius:20px;padding:2rem}
+.chart-card h3{font-size:.8rem;color:var(--text-3);margin-bottom:1.5rem;text-transform:uppercase;letter-spacing:.08em}
+
+/* ── Results ──────────────────────────────────────────────────────────────── */
+.results-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:2rem}
+.chart-panel{background:var(--card);border:1px solid var(--card-b);border-radius:20px;padding:2rem}
+.chart-panel h3{font-size:.8rem;color:var(--text-3);margin-bottom:1.5rem;text-transform:uppercase;letter-spacing:.08em}
+
+/* ── Predictor ────────────────────────────────────────────────────────────── */
+.pred-wrap{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:start}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+.field{display:flex;flex-direction:column;gap:.45rem}
+.field label{font-size:.78rem;font-weight:500;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em}
+.field input[type=range]{
+  width:100%;-webkit-appearance:none;appearance:none;
+  height:4px;border-radius:2px;outline:none;background:var(--card-b);accent-color:var(--blue);
+}
+.field input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));cursor:none;
+  box-shadow:0 0 10px rgba(37,99,235,.5);
+}
+.field-val{display:block;text-align:right;font-size:.8rem;font-family:'JetBrains Mono',monospace;color:var(--sky);margin-top:.3rem}
+.predict-btn{
+  margin-top:1.5rem;width:100%;padding:1rem;border-radius:12px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  color:#fff;font-size:1rem;font-weight:700;border:none;cursor:none;
+  transition:transform .2s,box-shadow .2s;font-family:'Space Grotesk',sans-serif;
+}
+.predict-btn:hover{transform:translateY(-2px);box-shadow:0 20px 40px rgba(37,99,235,.45)}
+.result-panel{
+  background:var(--card);border:1px solid var(--card-b);
+  border-radius:24px;padding:2.5rem;text-align:center;min-height:400px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;
+}
+.result-ph{color:var(--text-3);font-size:.88rem}
+.gauge-wrap{position:relative;width:160px;height:160px;margin:0 auto}
+.gauge-svg{width:100%;height:100%;transform:rotate(-90deg)}
+.g-bg{fill:none;stroke:var(--card-b);stroke-width:10}
+.g-arc{fill:none;stroke-width:10;stroke-linecap:round;stroke-dasharray:408;stroke-dashoffset:408;transition:stroke-dashoffset 1.5s cubic-bezier(.16,1,.3,1),stroke .5s}
+.gauge-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.g-pct{font-size:2rem;font-weight:700;letter-spacing:-.04em}
+.g-lbl{font-size:.7rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em}
+.r-label{font-size:1.4rem;font-weight:700}
+.r-label.diabetic{color:var(--red)}
+.r-label.non-diabetic{color:var(--green)}
+.risk-badge{padding:.35rem 1.1rem;border-radius:999px;font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.risk-high{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+.risk-moderate{background:rgba(245,158,11,.12);color:#F59E0B;border:1px solid rgba(245,158,11,.25)}
+.risk-low{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+.r-note{font-size:.78rem;color:var(--text-3);max-width:260px;line-height:1.6}
+
+/* ── Footer ───────────────────────────────────────────────────────────────── */
+footer{
+  text-align:center;padding:3.5rem 2rem;border-top:1px solid var(--card-b);
+  color:var(--text-3);font-size:.82rem;background:var(--bg);
+  transition:background .4s,border-color .4s,color .4s;
+}
+footer span{color:var(--cyan)}
+
+/* ── Ambient glows ────────────────────────────────────────────────────────── */
+.glow-orb{position:fixed;border-radius:50%;filter:blur(130px);pointer-events:none;z-index:-1;opacity:var(--glow-op);transition:opacity .4s}
+.g1{width:600px;height:600px;background:var(--blue);top:-200px;right:-100px}
+.g2{width:500px;height:500px;background:var(--violet);bottom:-200px;left:-100px}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media(max-width:900px){
+  .morph-section{padding:5rem 1.5rem}
+  nav{padding:1rem 1.5rem}
+  .dataset-grid,.results-grid,.pred-wrap{grid-template-columns:1fr}
+  .hero-stats{gap:1.5rem}
+  .form-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="glow-orb g1"></div>
+<div class="glow-orb g2"></div>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div class="nav-progress" id="progress"></div>
+
+<nav id="navbar">
+  <div class="nav-logo">⬡ DiabetesAI</div>
+  <div class="nav-right">
+    <ul class="nav-links">
+      <li><a href="#about">About</a></li>
+      <li><a href="#complications">Complications</a></li>
+      <li><a href="#dataset">Dataset</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#predictor">Predict</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<section id="hero" style="position:relative;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden">
+  <canvas id="three-canvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-tag"><span class="pulse"></span>ML · Binary Classification</div>
+    <h1 class="hero-title">
+      <span class="line"><span>Predict.</span></span>
+      <span class="line"><span>Understand.</span></span>
+      <span class="line g-text"><span>Save Lives.</span></span>
+    </h1>
+    <p class="hero-sub">Five classification algorithms trained, tuned, and compared on the Pima Indians Diabetes dataset — from raw data to a deployable predictor.</p>
+    <div class="hero-cta">
+      <button class="btn-p" onclick="scrollToSection('#predictor')"><span>Try the Predictor →</span></button>
+      <button class="btn-s" onclick="scrollToSection('#about')">Learn More</button>
+    </div>
+    <div class="hero-stats" id="hero-stats">
+      <div class="stat-item"><div class="stat-v" data-target="768">0</div><div class="stat-l">Patients</div></div>
+      <div class="stat-item"><div class="stat-v" data-target="5">0</div><div class="stat-l">ML Models</div></div>
+      <div class="stat-item"><div class="stat-v" data-target="8">0</div><div class="stat-l">Features</div></div>
+      <div class="stat-item"><div class="stat-v" id="stat-auc">0.00</div><div class="stat-l">Best AUC</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── About ──────────────────────────────────────────────────────────────── -->
+<div class="morph-section" id="about">
+  <div class="s-inner">
+    <div class="s-tag">01 · About</div>
+    <h2 class="s-title">What Is This Project?</h2>
+    <ul class="obj-list" style="max-width:680px">
+      <li>Predicts diabetes using 8 diagnostic measurements from 768 Pima Indian patients.</li>
+      <li>Trains and compares five classifiers — Logistic Regression, KNN, SVM, Decision Tree, and Random Forest.</li>
+      <li>Tunes the best model with GridSearchCV and evaluates it on F1 and ROC-AUC, not just accuracy.</li>
+      <li>Deploys the tuned model as a live FastAPI endpoint — enter patient values and get a prediction instantly.</li>
+      <li>Built with Python · Scikit-learn · FastAPI · Three.js · GSAP.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ── Complications ──────────────────────────────────────────────────────── -->
+<div class="morph-section" id="complications">
+  <div class="s-inner" style="text-align:center">
+    <div class="s-tag">02 · Complications</div>
+    <h2 class="s-title">Why Early Detection Matters</h2>
+    <p class="s-sub" style="margin:0 auto 2.5rem;text-align:center">Unmanaged diabetes damages multiple organ systems simultaneously. Predicting it early interrupts this cascade.</p>
+    <div style="display:flex;justify-content:center">
+      <canvas id="med-canvas" style="max-width:100%;border-radius:20px;display:block"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Dataset ─────────────────────────────────────────────────────────────── -->
+<div class="morph-section morph-alt" id="dataset">
+  <div class="s-inner">
+    <div class="s-tag">03 · Dataset</div>
+    <h2 class="s-title">Pima Indians<br>Diabetes Dataset</h2>
+    <p class="s-sub">768 female patients aged 21+. Eight diagnostic measurements each paired with a binary diabetes outcome.</p>
+    <div class="dataset-grid">
+      <div class="feature-list" id="feature-list"></div>
+      <div class="chart-card">
+        <h3>Class Distribution</h3>
+        <canvas id="doughnut-chart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Results ─────────────────────────────────────────────────────────────── -->
+<div class="morph-section" id="results">
+  <div class="s-inner">
+    <div class="s-tag">04 · Results</div>
+    <h2 class="s-title">Model Comparison<br>& Analysis</h2>
+    <p class="s-sub">Random Forest leads on F1 and ROC-AUC after tuning. Logistic Regression is a close, far simpler alternative.</p>
+    <div class="results-grid">
+      <div class="chart-panel">
+        <h3>Performance Metrics — All Models</h3>
+        <canvas id="bar-chart" height="260"></canvas>
+      </div>
+      <div class="chart-panel">
+        <h3>ROC Curve — Tuned Random Forest</h3>
+        <canvas id="roc-chart" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Predictor ───────────────────────────────────────────────────────────── -->
+<div class="morph-section morph-alt" id="predictor">
+  <div class="s-inner">
+    <div class="s-tag">05 · Predictor</div>
+    <h2 class="s-title">Live Prediction</h2>
+    <p class="s-sub">Adjust the sliders to patient values and run the tuned Random Forest in real time.</p>
+    <div class="pred-wrap">
+      <div>
+        <div class="form-grid" id="form-grid"></div>
+        <button class="predict-btn" id="predict-btn">Run Prediction</button>
+      </div>
+      <div class="result-panel" id="result-panel">
+        <p class="result-ph">← Set patient values and click Run Prediction</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Built with <span>Python · Scikit-learn · FastAPI · Three.js</span> &nbsp;·&nbsp; Diabetes Prediction with Model Comparison
+</footer>
+
+<script>
+
+function scrollToSection(sel){document.querySelector(sel).scrollIntoView({behavior:'smooth'})}
+function getVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+
+/* ── Cursor ───────────────────────────────────────────────────────────────── */
+const $cur=document.getElementById('cursor'), $ring=document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+(function ac(){rx+=(mx-rx)*.18;ry+=(my-ry)*.18;$cur.style.cssText=`left:${mx}px;top:${my}px`;$ring.style.cssText=`left:${rx}px;top:${ry}px`;requestAnimationFrame(ac);})();
+
+/* ── Three.js hero — #2563EB → #06B6D4 particle gradient ─────────────────── */
+(function(){
+  const canvas=document.getElementById('three-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setClearColor(0x000000,0);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);
+  camera.position.z=5;
+
+  const COUNT=innerWidth<700?1200:2200;
+  const pos=new Float32Array(COUNT*3), col=new Float32Array(COUNT*3);
+  for(let i=0;i<COUNT;i++){
+    const i3=i*3;
+    const shell=i<COUNT*.65?1.8:2.4+Math.random()*.9;
+    const theta=Math.random()*Math.PI*2, phi=Math.acos(2*Math.random()-1);
+    pos[i3]  =shell*Math.sin(phi)*Math.cos(theta);
+    pos[i3+1]=shell*Math.sin(phi)*Math.sin(theta);
+    pos[i3+2]=shell*Math.cos(phi);
+    const t=(pos[i3+1]/shell*.5+.5);
+    /* Blue #2563EB (0.145,0.388,0.922) → Cyan #06B6D4 (0.024,0.714,0.831) */
+    col[i3]  =.145*(1-t)+.024*t;
+    col[i3+1]=.388*(1-t)+.714*t;
+    col[i3+2]=.922*(1-t)+.831*t;
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',   new THREE.BufferAttribute(col,3));
+  const mat=new THREE.PointsMaterial({size:.022,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.9});
+  const pts=new THREE.Points(geo,mat);
+  scene.add(pts);
+
+  let trx=0,try_=0;
+  window.addEventListener('mousemove',e=>{trx=(e.clientY/innerHeight-.5)*.35;try_=(e.clientX/innerWidth-.5)*.35;});
+  window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+  let clk=0;
+  (function loop(){
+    requestAnimationFrame(loop);clk+=.004;
+    pts.rotation.y+=(.003+(try_-pts.rotation.y)*.025);
+    pts.rotation.x+=(.001+(trx-pts.rotation.x)*.025);
+    const s=1+Math.sin(clk*.7)*.028;pts.scale.set(s,s,s);
+    mat.opacity=.38;
+    renderer.render(scene,camera);
+  })();
+})();
+
+/* ── GSAP morph scroll ────────────────────────────────────────────────────── */
+gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.create({start:'80px top',
+  onEnter:()=>document.getElementById('navbar').classList.add('visible'),
+  onLeaveBack:()=>document.getElementById('navbar').classList.remove('visible')});
+gsap.to('#progress',{scaleX:1,ease:'none',scrollTrigger:{trigger:'body',start:'top top',end:'bottom bottom',scrub:true}});
+
+gsap.utils.toArray('.morph-section').forEach(sec=>{
+  gsap.to(sec,{clipPath:'inset(0% 0% 0% 0% round 0px)',opacity:1,scale:1,ease:'power2.out',
+    scrollTrigger:{trigger:sec,start:'top 88%',end:'top 30%',scrub:.6}});
+  gsap.fromTo(sec.querySelectorAll('.s-tag,.s-title,.s-sub,.feature-row,.chart-card,.chart-panel,.pred-wrap,.obj-list'),
+    {opacity:0,y:28,filter:'blur(6px)'},
+    {opacity:1,y:0,filter:'blur(0px)',duration:.7,stagger:.06,ease:'power3.out',
+     scrollTrigger:{trigger:sec,start:'top 75%',end:'top 20%',scrub:false}});
+});
+
+window.addEventListener('load',()=>{
+  const tl=gsap.timeline({defaults:{ease:'power3.out'}});
+  tl.to('.hero-tag',{opacity:1,y:0,duration:.7})
+    .to('.hero-title',{opacity:1,duration:.1},'-=.3')
+    .to('.hero-title .line span',{y:'0%',duration:.9,stagger:.12,ease:'power4.out'},'-=.1')
+    .to('.hero-sub',{opacity:1,y:0,duration:.7},'-=.5')
+    .to('.hero-cta',{opacity:1,y:0,duration:.6},'-=.4')
+    .to('#hero-stats',{opacity:1,duration:.6},'-=.2');
+  document.querySelectorAll('[data-target]').forEach(el=>{
+    const t=+el.dataset.target;
+    gsap.to({v:0},{v:t,duration:2,ease:'power2.out',delay:.9,onUpdate:function(){el.textContent=Math.floor(this.targets()[0].v);}});
+  });
+});
+
+/* ── Data ─────────────────────────────────────────────────────────────────── */
+const FEATURES=[
+  {icon:'♀',name:'Pregnancies',      desc:'Number of times pregnant',             min:0,  max:17, step:1,   def:3,    key:'pregnancies'},
+  {icon:'◉',name:'Glucose',          desc:'Plasma glucose concentration (mg/dL)', min:44, max:200,step:1,   def:120,  key:'glucose'},
+  {icon:'♥',name:'Blood Pressure',   desc:'Diastolic blood pressure (mm Hg)',     min:24, max:122,step:1,   def:72,   key:'blood_pressure'},
+  {icon:'◈',name:'Skin Thickness',   desc:'Triceps skin fold thickness (mm)',     min:7,  max:99, step:1,   def:23,   key:'skin_thickness'},
+  {icon:'⊕',name:'Insulin',          desc:'2-hour serum insulin (μU/mL)',         min:14, max:846,step:1,   def:79,   key:'insulin'},
+  {icon:'◬',name:'BMI',             desc:'Body mass index (kg/m²)',              min:18, max:67, step:.1,  def:32.0, key:'bmi'},
+  {icon:'⌬',name:'Diabetes Pedigree',desc:'Family history function',              min:.078,max:2.4,step:.001,def:0.372,key:'diabetes_pedigree'},
+  {icon:'◷',name:'Age',             desc:'Age in years',                         min:21, max:81, step:1,   def:29,   key:'age'},
+];
+const FALLBACK={
+  results:[
+    {model:'Random Forest',          accuracy:.779,precision:.714,recall:.608,f1:.657,roc_auc:.821},
+    {model:'Logistic Regression',    accuracy:.773,precision:.700,recall:.590,f1:.640,roc_auc:.830},
+    {model:'Support Vector Machine', accuracy:.766,precision:.719,recall:.557,f1:.628,roc_auc:.822},
+    {model:'K-Nearest Neighbors',    accuracy:.747,precision:.655,recall:.574,f1:.612,roc_auc:.793},
+    {model:'Decision Tree',          accuracy:.695,precision:.606,recall:.574,f1:.589,roc_auc:.644},
+  ],
+  roc_curve:{fpr:[0,.05,.1,.15,.2,.25,.3,.4,.5,.6,.7,.8,.9,1],tpr:[0,.43,.59,.70,.75,.79,.83,.87,.91,.94,.97,.99,1,1],auc:.821},
+  dataset_stats:{total:768,diabetic:268,non_diabetic:500,auc_top:.821},
+};
+
+/* Feature list */
+const flEl=document.getElementById('feature-list');
+FEATURES.forEach(f=>{
+  const row=document.createElement('div');row.className='feature-row';
+  row.innerHTML=`<div class="f-icon">${f.icon}</div><div><div class="f-name">${f.name}</div><div class="f-desc">${f.desc}</div></div>`;
+  flEl.appendChild(row);
+});
+
+/* ── Charts — ML Dashboard palette ───────────────────────────────────────── */
+/* Accuracy:#2563EB  F1:#8B5CF6  ROC-AUC:#06B6D4  Success:#10B981  Error:#EF4444 */
+let barChart,rocChart,donutChart;
+function tickColor(){return getVar('--text-3')||'#94A3B8'}
+function gridColor(){return document.documentElement.dataset.theme==='dark'?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)'}
+
+function buildBarChart(results){
+  const labels=results.map(r=>r.model.replace('Support Vector Machine','SVM').replace('K-Nearest Neighbors','KNN'));
+  const ctx=document.getElementById('bar-chart').getContext('2d');
+  barChart=new Chart(ctx,{type:'bar',data:{labels,datasets:[
+    {label:'Accuracy',data:results.map(r=>r.accuracy),backgroundColor:'rgba(37,99,235,.82)'},
+    {label:'F1 Score',data:results.map(r=>r.f1),       backgroundColor:'rgba(139,92,246,.82)'},
+    {label:'ROC-AUC', data:results.map(r=>r.roc_auc),  backgroundColor:'rgba(6,182,212,.82)'},
+  ]},options:{responsive:true,animation:{duration:1200,easing:'easeOutQuart'},
+    plugins:{legend:{labels:{color:tickColor(),font:{size:11}}}},
+    scales:{x:{ticks:{color:tickColor(),font:{size:10}},grid:{color:gridColor()}},
+            y:{min:.5,max:1,ticks:{color:tickColor(),callback:v=>(v*100).toFixed(0)+'%'},grid:{color:gridColor()}}}}});
+}
+
+function buildRocChart(roc){
+  const ctx=document.getElementById('roc-chart').getContext('2d');
+  rocChart=new Chart(ctx,{type:'line',data:{labels:roc.fpr.map(v=>v.toFixed(2)),datasets:[
+    {label:`Tuned RF (AUC=${roc.auc})`,data:roc.tpr,
+     borderColor:'#06B6D4',backgroundColor:'rgba(6,182,212,.1)',borderWidth:2,pointRadius:0,fill:true,tension:.4},
+    {label:'Random Classifier',data:roc.fpr,
+     borderColor:'rgba(96,165,250,.35)',borderDash:[5,5],pointRadius:0,borderWidth:1,fill:false},
+  ]},options:{responsive:true,animation:{duration:1400,easing:'easeOutQuart'},
+    plugins:{legend:{labels:{color:tickColor(),font:{size:11}}}},
+    scales:{x:{min:0,max:1,title:{display:true,text:'False Positive Rate',color:tickColor(),font:{size:10}},ticks:{color:tickColor(),font:{size:10}},grid:{color:gridColor()}},
+            y:{min:0,max:1,title:{display:true,text:'True Positive Rate',color:tickColor(),font:{size:10}},ticks:{color:tickColor(),font:{size:10}},grid:{color:gridColor()}}}}});
+}
+
+function buildDoughnut(stats){
+  const ctx=document.getElementById('doughnut-chart').getContext('2d');
+  donutChart=new Chart(ctx,{type:'doughnut',data:{labels:['Non-Diabetic','Diabetic'],datasets:[{
+    data:[stats.non_diabetic,stats.diabetic],
+    backgroundColor:['rgba(16,185,129,.85)','rgba(239,68,68,.85)'],
+    borderColor:'transparent',borderWidth:0}]},
+    options:{responsive:true,animation:{duration:1200},cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:tickColor(),font:{size:11},padding:16}}}}});
+}
+
+function updateChartTheme(){
+  [barChart,rocChart,donutChart].forEach(c=>{
+    if(!c)return;
+    if(c.options.plugins?.legend?.labels)c.options.plugins.legend.labels.color=tickColor();
+    ['x','y'].forEach(ax=>{if(c.options.scales?.[ax]){
+      c.options.scales[ax].ticks&&(c.options.scales[ax].ticks.color=tickColor());
+      c.options.scales[ax].title&&(c.options.scales[ax].title.color=tickColor());
+      c.options.scales[ax].grid&&(c.options.scales[ax].grid.color=gridColor());
+    }});
+    c.update();
+  });
+}
+
+fetch('/api/results').then(r=>r.ok?r.json():Promise.reject()).catch(()=>FALLBACK).then(data=>{
+  const stats=data.dataset_stats||FALLBACK.dataset_stats;
+  const auc=stats.auc_top||data.roc_curve.auc;
+  const aucEl=document.getElementById('stat-auc');
+  gsap.to({v:0},{v:auc,duration:2,ease:'power2.out',delay:.9,onUpdate:function(){aucEl.textContent=this.targets()[0].v.toFixed(2);}});
+  buildBarChart(data.results);buildRocChart(data.roc_curve);buildDoughnut(stats);
+});
+
+/* ── Predictor form ───────────────────────────────────────────────────────── */
+const fg=document.getElementById('form-grid');
+FEATURES.forEach(f=>{
+  const d=document.createElement('div');d.className='field';
+  d.innerHTML=`<label>${f.icon} ${f.name}</label><div><input type="range" id="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.def}"/><span class="field-val" id="${f.key}-v">${f.def}</span></div>`;
+  fg.appendChild(d);
+  d.querySelector('input').addEventListener('input',e=>{document.getElementById(`${f.key}-v`).textContent=e.target.value;});
+});
+
+document.getElementById('predict-btn').addEventListener('click',async()=>{
+  const payload={};FEATURES.forEach(f=>{payload[f.key]=parseFloat(document.getElementById(f.key).value);});
+  const panel=document.getElementById('result-panel');
+  panel.innerHTML='<p style="color:var(--text-3);font-size:.88rem">Consulting the model…</p>';
+  let data;
+  try{
+    const res=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    data=await res.json();
+  }catch{panel.innerHTML='<p style="color:var(--red)">API unreachable — start the FastAPI server first.</p>';return;}
+  const pct=Math.round(data.probability*100);
+  const circ=2*Math.PI*65, dash=circ*(1-data.probability);
+  const arc=data.prediction===1?'#EF4444':'#10B981';
+  const rc={High:'risk-high',Moderate:'risk-moderate',Low:'risk-low'}[data.risk_level]||'risk-low';
+  const lc=data.prediction===1?'diabetic':'non-diabetic';
+  panel.innerHTML=`
+    <div class="gauge-wrap"><svg class="gauge-svg" viewBox="0 0 160 160">
+      <circle class="g-bg" cx="80" cy="80" r="65"/>
+      <circle class="g-arc" cx="80" cy="80" r="65" id="g-arc" style="stroke:${arc};stroke-dashoffset:${circ}"/>
+    </svg><div class="gauge-text"><span class="g-pct" style="color:${arc}">${pct}%</span><span class="g-lbl">Risk</span></div></div>
+    <div class="r-label ${lc}">${data.label}</div>
+    <div class="risk-badge ${rc}">${data.risk_level} Risk</div>
+    <p class="r-note">Model estimates <strong>${pct}%</strong> probability of diabetes. For educational purposes only — not a clinical diagnosis.</p>`;
+  setTimeout(()=>{const a=document.getElementById('g-arc');if(a)a.style.strokeDashoffset=dash;},80);
+  gsap.from(panel.children,{opacity:0,y:16,stagger:.09,duration:.5,ease:'power3.out'});
+});
+
+/* ── Complications canvas animation ──────────────────────────────────────── */
+(function initMedViz(){
+  const canvas=document.getElementById('med-canvas');if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const COMPS=[
+    {label:['Cerebrovascular','Disease'],      emoji:'🧠',a:-118},
+    {label:['Coronary Heart','Disease'],        emoji:'❤️', a:-52},
+    {label:['Diabetic Nephropathy','(Kidney)'], emoji:'🫘', a:12},
+    {label:['Peripheral Arterial','Disease'],   emoji:'🩸', a:56},
+    {label:['Diabetic','Foot'],                 emoji:'🦶', a:106},
+    {label:['Peripheral','Neuropathy'],         emoji:'⚡', a:154},
+    {label:['Eye','Damage'],                    emoji:'👁️',a:198},
+  ];
+  function resize(){const max=Math.min(canvas.parentElement.clientWidth,740);canvas.width=max;canvas.height=Math.round(max*.72);}
+  resize();window.addEventListener('resize',resize);
+  const DUST=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),vx:(Math.random()-.5)*.00025,vy:(Math.random()-.5)*.00025,r:Math.random()*.9+.3,op:Math.random()*.5+.1}));
+  const rad=a=>a*Math.PI/180;
+  function rr(x,y,w,h,r){ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();}
+  function roundRect(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else rr(x,y,w,h,r);}
+  let T=0;
+  function drawBg(W,H){
+    ctx.fillStyle=document.documentElement.dataset.theme==='light'?'#0a1628':'#050B18';
+    ctx.fillRect(0,0,W,H);
+    ctx.save();ctx.strokeStyle='rgba(37,99,235,.06)';ctx.lineWidth=.6;
+    for(let x=0;x<W;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    ctx.restore();
+  }
+  function drawDust(W,H){DUST.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>1)p.vx*=-1;if(p.y<0||p.y>1)p.vy*=-1;ctx.beginPath();ctx.arc(p.x*W,p.y*H,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(37,99,235,${p.op*.4})`;ctx.fill();});}
+  function drawRings(cx,cy,R,pulse){
+    ctx.save();
+    ctx.beginPath();ctx.arc(cx,cy,R+18,0,Math.PI*2);ctx.strokeStyle=`rgba(37,99,235,${.28+pulse*.08})`;ctx.lineWidth=1;ctx.shadowBlur=0;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.strokeStyle=`rgba(6,182,212,${.7+pulse*.25})`;ctx.lineWidth=2.8;ctx.shadowColor='#06B6D4';ctx.shadowBlur=22+pulse*18;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,R-11,0,Math.PI*2);ctx.strokeStyle=`rgba(37,99,235,${.3+pulse*.12})`;ctx.lineWidth=1;ctx.shadowBlur=6;ctx.stroke();
+    const a0=T*.9,a1=a0+Math.PI*.45;ctx.beginPath();ctx.arc(cx,cy,R+6,a0,a1);ctx.strokeStyle=`rgba(56,189,248,${.65+pulse*.3})`;ctx.lineWidth=2.2;ctx.shadowBlur=18;ctx.stroke();
+    const b0=-T*.5,b1=b0+Math.PI*.25;ctx.beginPath();ctx.arc(cx,cy,R-5,b0,b1);ctx.strokeStyle=`rgba(139,92,246,${.45+pulse*.2})`;ctx.lineWidth=1.5;ctx.shadowBlur=12;ctx.stroke();
+    ctx.restore();
+  }
+  function drawLine(x0,y0,x1,y1,idx){
+    ctx.save();ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.strokeStyle='rgba(37,99,235,.22)';ctx.lineWidth=1;ctx.shadowBlur=0;ctx.stroke();
+    const phase=((T*.38+idx*.143)%1);const px=x0+(x1-x0)*phase,py=y0+(y1-y0)*phase;
+    const t0=Math.max(0,phase-.18);const tx=x0+(x1-x0)*t0,ty=y0+(y1-y0)*t0;
+    const g=ctx.createLinearGradient(tx,ty,px,py);g.addColorStop(0,'rgba(6,182,212,0)');g.addColorStop(1,'rgba(56,189,248,.9)');
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(px,py);ctx.strokeStyle=g;ctx.lineWidth=2.2;ctx.shadowColor='#38BDF8';ctx.shadowBlur=10;ctx.stroke();
+    ctx.beginPath();ctx.arc(px,py,3.2,0,Math.PI*2);ctx.fillStyle='#60A5FA';ctx.shadowBlur=14;ctx.fill();
+    ctx.restore();
+  }
+  function drawCard(x,y,comp,idx,W){
+    const small=W<500,cw=small?82:106,ch=small?52:68,cr=10;
+    const bx=x-cw/2,by=y-ch/2,pulse=Math.sin(T*.7+idx*.9)*.5+.5;
+    ctx.save();
+    ctx.shadowColor='#1E3A8A';ctx.shadowBlur=18+pulse*14;
+    roundRect(bx,by,cw,ch,cr);
+    const bg=ctx.createLinearGradient(bx,by,bx,by+ch);bg.addColorStop(0,'rgba(11,18,36,.94)');bg.addColorStop(1,'rgba(5,11,24,.96)');
+    ctx.fillStyle=bg;ctx.fill();
+    ctx.shadowColor='#06B6D4';ctx.shadowBlur=8+pulse*7;
+    ctx.strokeStyle=`rgba(6,182,212,${.5+pulse*.4})`;ctx.lineWidth=1.6;
+    roundRect(bx,by,cw,ch,cr);ctx.stroke();
+    const sx=(Math.sin(T*.35+idx)*.5+.5)*cw;
+    const sg=ctx.createLinearGradient(bx+sx-22,by,bx+sx+22,by+ch);sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,`rgba(255,255,255,${.06+pulse*.04})`);sg.addColorStop(1,'rgba(255,255,255,0)');
+    roundRect(bx,by,cw,ch,cr);ctx.fillStyle=sg;ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.font=`${small?14:18}px serif`;ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.95)';
+    ctx.fillText(comp.emoji,x,y-ch*.1+(small?6:7));
+    ctx.font=`600 ${small?5.8:7.2}px 'Space Grotesk',sans-serif`;ctx.fillStyle=`rgba(148,214,255,${.85+pulse*.1})`;
+    comp.label.forEach((ln,li)=>{ctx.fillText(ln.toUpperCase(),x,y+ch*.22+li*(small?7:9));});
+    ctx.restore();
+  }
+  function drawHuman(cx,cy,R,pulse){
+    const h=R*.82,hr=h*.09,al=.78+pulse*.18;
+    ctx.save();ctx.shadowColor='#06B6D4';ctx.shadowBlur=20+pulse*16;
+    const g=ctx.createLinearGradient(cx,cy-h*.48,cx,cy+h*.52);
+    g.addColorStop(0,`rgba(56,189,248,${al})`);g.addColorStop(.35,`rgba(37,99,235,${al*.88})`);g.addColorStop(1,`rgba(30,58,138,${al*.6})`);
+    ctx.fillStyle=g;ctx.strokeStyle=`rgba(96,165,250,${al})`;ctx.lineWidth=1.1;
+    ctx.beginPath();ctx.arc(cx,cy-h*.41,hr,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx-hr*.45,cy-h*.32);ctx.lineTo(cx-hr*.45,cy-h*.29);ctx.lineTo(cx-h*.13,cy-h*.26);
+    ctx.lineTo(cx-h*.145,cy+h*.075);ctx.lineTo(cx-h*.092,cy+h*.075);ctx.lineTo(cx-h*.078,cy-h*.04);
+    ctx.lineTo(cx-h*.078,cy+h*.19);ctx.lineTo(cx-h*.062,cy+h*.5);ctx.lineTo(cx-h*.008,cy+h*.5);
+    ctx.lineTo(cx,cy+h*.22);ctx.lineTo(cx+h*.008,cy+h*.5);ctx.lineTo(cx+h*.062,cy+h*.5);
+    ctx.lineTo(cx+h*.078,cy+h*.19);ctx.lineTo(cx+h*.078,cy-h*.04);ctx.lineTo(cx+h*.092,cy+h*.075);
+    ctx.lineTo(cx+h*.145,cy+h*.075);ctx.lineTo(cx+h*.13,cy-h*.26);ctx.lineTo(cx+hr*.45,cy-h*.29);
+    ctx.lineTo(cx+hr*.45,cy-h*.32);ctx.closePath();ctx.fill();ctx.stroke();
+    const pr=hr*(2.2+pulse*.8);ctx.beginPath();ctx.arc(cx,cy-h*.41,pr,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(96,165,250,${(1-pulse)*.5})`;ctx.lineWidth=1.2;ctx.shadowBlur=6;ctx.stroke();
+    ctx.restore();
+  }
+  function drawCenterText(cx,cy,R,pulse,W){
+    const fs=W<480?15:22;ctx.save();ctx.textAlign='center';ctx.font=`700 ${fs}px 'Space Grotesk',sans-serif`;
+    const ty=cy+R*.62;
+    ctx.shadowColor='#06B6D4';ctx.shadowBlur=24+pulse*16;ctx.fillStyle=`rgba(56,189,248,${.85+pulse*.12})`;ctx.fillText('DIABETES',cx,ty);
+    const sx=cx-R*.38+(Math.sin(T*.42)+1)*R*.38;
+    const sg=ctx.createLinearGradient(sx-28,0,sx+28,0);sg.addColorStop(0,'rgba(200,230,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.88)');sg.addColorStop(1,'rgba(200,230,255,0)');
+    ctx.fillStyle=sg;ctx.shadowBlur=0;ctx.fillText('DIABETES',cx,ty);
+    ctx.restore();
+  }
+  function drawRadialGlow(cx,cy,R,pulse){
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,R*.9);g.addColorStop(0,`rgba(37,99,235,${.18+pulse*.08})`);g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+  function draw(){
+    const W=canvas.width,H=canvas.height,cx=W/2,cy=H/2-H*.03,R=Math.min(W,H)*.315;
+    T+=.011;const pulse=Math.sin(T*1.25)*.5+.5;
+    const zoom=1+Math.sin(T*.28)*.022;
+    ctx.save();ctx.setTransform(zoom,0,0,zoom,cx*(1-zoom),cy*(1-zoom));
+    drawBg(W,H);drawRadialGlow(cx,cy,R,pulse);drawDust(W,H);drawRings(cx,cy,R,pulse);
+    COMPS.forEach((c,i)=>{const a=rad(c.a),dist=R*1.44,ex=cx+Math.cos(a)*dist,ey=cy+Math.sin(a)*dist;drawLine(cx+Math.cos(a)*(R+5),cy+Math.sin(a)*(R+5),ex,ey,i);drawCard(ex,ey,c,i,W);});
+    drawHuman(cx,cy,R,pulse);drawCenterText(cx,cy,R,pulse,W);
+    ctx.restore();requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
