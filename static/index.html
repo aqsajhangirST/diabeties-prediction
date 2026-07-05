@@ -489,6 +489,7 @@ window.addEventListener('load',()=>{
 });
 
 /* ── Data ─────────────────────────────────────────────────────────────────── */
+const API_BASE='https://azinabje-diabietiespredication.hf.space';
 const FEATURES=[
   {icon:'♀',name:'Pregnancies',      desc:'Number of times pregnant',             min:0,  max:17, step:1,   def:3,    key:'pregnancies'},
   {icon:'◉',name:'Glucose',          desc:'Plasma glucose concentration (mg/dL)', min:44, max:200,step:1,   def:120,  key:'glucose'},
@@ -574,7 +575,7 @@ function updateChartTheme(){
   });
 }
 
-fetch('/api/results').then(r=>r.ok?r.json():Promise.reject()).catch(()=>FALLBACK).then(data=>{
+fetch(`${API_BASE}/api/results`).then(r=>r.ok?r.json():Promise.reject()).catch(()=>FALLBACK).then(data=>{
   const stats=data.dataset_stats||FALLBACK.dataset_stats;
   const auc=stats.auc_top||data.roc_curve.auc;
   const aucEl=document.getElementById('stat-auc');
@@ -597,7 +598,7 @@ document.getElementById('predict-btn').addEventListener('click',async()=>{
   panel.innerHTML='<p style="color:var(--text-3);font-size:.88rem">Consulting the model…</p>';
   let data;
   try{
-    const res=await fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const res=await fetch(`${API_BASE}/api/predict`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     data=await res.json();
   }catch{panel.innerHTML='<p style="color:var(--red)">API unreachable — start the FastAPI server first.</p>';return;}
   const pct=Math.round(data.probability*100);
